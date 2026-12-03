@@ -16,8 +16,6 @@ private static final int PORT = 8080;
 
 private static final String BASE_PATH = "/";
 
-private static final String PROXY_TARGET_URL = "https://httpbin.org";
-
 private static final HttpClient httpClient = HttpClient.newHttpClient();
 
 private static ProxyConfig proxyConfig;
@@ -39,33 +37,7 @@ private static void initializeHTTPServer() throws IOException {
 
         final HttpContext httpContext = server.createContext(BASE_PATH);
 
-        final ConnectionHandler connectionHandler = new ConnectionHandler(proxyConfig, httpClient);
-
-        httpContext.setHandler(exchange -> {
-            final long startNanos = System.nanoTime();
-            final String requestMethod = exchange.getRequestMethod();
-            final String queryParameters = exchange.getRequestURI().toString();
-            final String clientIp = exchange.getRemoteAddress().getAddress().getHostAddress();
-
-            try (var outputStream = exchange.getResponseBody()) {
-                var proxyRequest = connectionHandler.request(requestMethod, PROXY_TARGET_URL, queryParameters, exchange);
-                var response = connectionHandler.response(proxyRequest, exchange);
-
-                outputStream.write(response.body());
-
-                final long durationMs = (System.nanoTime() - startNanos) / 1_000_000;
-                LOGGER.info(() -> "%s %s -> %d (%d ms) [%s]".formatted(
-                        requestMethod, queryParameters, response.statusCode(), durationMs, clientIp
-                ));
-            } catch (Exception e) {
-                LOGGER.log(Level.SEVERE, "Error handling %s %s from %s".formatted(requestMethod, queryParameters, clientIp), e);
-                try {
-                    exchange.sendResponseHeaders(StatusCode.BAD_GATEWAY.CODE, -1);
-                } catch (IOException ignored) {
-                    // Headers may already have been sent by ConnectionHandler
-                }
-            }
-        });
+        httpContext.setHandler(new ConnectionHandler(proxyConfig, httpClient));
         server.start();
-        LOGGER.info(() -> "Proxy server started on port %d -> %s".formatted(PORT, PROXY_TARGET_URL));
+        LOGGER.info(() -> "Proxy server started on port " + PORT);
 }

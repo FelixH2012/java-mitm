@@ -1,8 +1,10 @@
 package me.felix.javamitm.executor;
 
 import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
 import me.felix.javamitm.StatusCode;
 import me.felix.javamitm.config.ProxyConfig;
+import me.felix.javamitm.model.Host;
 
 import java.io.IOException;
 import java.net.URI;
@@ -14,7 +16,7 @@ import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-public class ConnectionHandler {
+public class ConnectionHandler implements HttpHandler {
 
     private static final Logger LOGGER = Logger.getLogger(ConnectionHandler.class.getName());
 
@@ -24,7 +26,7 @@ public class ConnectionHandler {
     //Crashes with these headers.
     private static final Set<String> RESTRICTED_HEADERS = Set.of("host", "connection", "content-length", "expect", "upgrade");
 
-    private ProxyConfig proxyConfig;
+    private final ProxyConfig proxyConfig;
 
     private final HttpClient httpClient;
 
@@ -33,14 +35,12 @@ public class ConnectionHandler {
         this.httpClient = httpClient;
     }
 
-    public HttpRequest request(final String requestMethod, final String proxyTargetURl, final String queryParameters, final HttpExchange exchange) {
+    public HttpRequest request(final URI proxyTargetUrl, final HttpExchange exchange) {
         final HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
-                .uri(URI.create(proxyTargetURl + queryParameters))
-                .method(requestMethod, HttpRequest.BodyPublishers.ofInputStream(exchange::getRequestBody));
+                .uri(proxyTargetUrl)
+                .method(exchange.getRequestMethod(), HttpRequest.BodyPublishers.ofInputStream(exchange::getRequestBody));
 
-        var requestHeaders = exchange.getRequestHeaders();
-
-        requestHeaders.forEach((key, values) -> {
+        exchange.getRequestHeaders().forEach((key, values) -> {
             if (!RESTRICTED_HEADERS.contains(key.toLowerCase(Locale.ROOT))) {
                 values.forEach(val -> requestBuilder.header(key, val));
             } else {
@@ -48,14 +48,12 @@ public class ConnectionHandler {
             }
         });
 
-        requestBuilder.header("X-Forwarded-For", exchange.getRemoteAddress().getAddress().getHostAddress());
-
         final HttpRequest request = requestBuilder.build();
         LOGGER.fine(() -> "Forwarding " + request.method() + " " + request.uri());
         return request;
     }
 
-    public HttpResponse<byte[]> response(final HttpRequest proxyRequest, final HttpExchange exchange) {
+    public void response(final HttpRequest proxyRequest, final HttpExchange exchange) {
         HttpResponse<byte[]> response;
         try {
             response = httpClient.send(proxyRequest, HttpResponse.BodyHandlers.ofByteArray());
@@ -65,7 +63,13 @@ public class ConnectionHandler {
                     exchange.getResponseHeaders().add(key, headerValue);
             }));
 
-            exchange.sendResponseHeaders(response.statusCode(), response.body().length);
+            final byte[] body = response.body();
+            exchange.sendResponseHeaders(response.statusCode(), body.length == 0 ? -1 : body.length);
+            if (body.length > 0) {
+                try (var outputStream = exchange.getResponseBody()) {
+                    outputStream.write(body);
+                }
+            }
 
         } catch (IOException | InterruptedException e) {
             if (e instanceof InterruptedException) {
@@ -80,8 +84,42 @@ public class ConnectionHandler {
             }
             throw new RuntimeException(e);
         }
-        return response;
     }
 
+    private URI resolveTargetUri(final HttpExchange exchange) {
+        final URI rawUri = exchange.getRequestURI();
 
+        if (rawUri.isAbsolute())
+            return rawUri;
+
+        final String hostHeader = exchange.getRequestHeaders().getFirst("Host");
+
+        if (hostHeader == null || hostHeader.isBlank())
+            throw new IllegalArgumentException("No host header in an absolute URI request.");
+
+        return URI.create("http://" + hostHeader + rawUri);
+    }
+
+    @Override
+    public void handle(final HttpExchange exchange) throws IOException {
+        try {
+            final URI targetUri = resolveTargetUri(exchange);
+            final Host targetHost = new Host(targetUri.getHost());
+
+            if (proxyConfig.shouldIntercept(targetHost.value())) {
+                System.out.println("[INTERCEPT] " + exchange.getRequestMethod() + " " + targetUri);
+            } else {
+                System.out.println("[PASS-THROUGH] " + exchange.getRequestMethod() + " " + targetUri);
+            }
+
+            final HttpRequest proxyRequest = request(targetUri, exchange);
+            response(proxyRequest, exchange);
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            exchange.sendResponseHeaders(StatusCode.BAD_GATEWAY.CODE, -1);
+        } finally {
+            exchange.close();
+        }
+    }
 }
