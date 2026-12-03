@@ -1,12 +1,19 @@
+package config;
+
 import java.util.Locale;
 import java.util.Set;
 
 /**
- * ProxyConfig defines based on the CL flags, which hosts are allowed and which hosts are not allowed to intercept
+ * config.ProxyConfig defines based on the CL flags, which hosts are allowed and which hosts are not allowed to intercept
  * @param allowed allowed domains to watch
  * @param disallowed explicit disallowed domains to watch
  */
 public record ProxyConfig(Set<String> allowed, Set<String> disallowed) {
+
+    public ProxyConfig {
+        allowed = (allowed == null) ? Set.of() : Set.copyOf(allowed);
+        disallowed = (disallowed == null) ? Set.of() : Set.copyOf(disallowed);
+    }
 
     public boolean shouldIntercept(final String host) {
         final String normalized = host.toLowerCase(Locale.ROOT);

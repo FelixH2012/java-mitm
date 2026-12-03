@@ -1,6 +1,7 @@
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpContext;
 import com.sun.net.httpserver.HttpServer;
+import config.ProxyConfigBuilder;
 
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -24,8 +25,9 @@ private static final Set<String> SANITIZED = Set.of("connection", "keep-alive", 
 //Crashes with these headers.
 private static final Set<String> RESTRICTED_HEADERS = Set.of("host", "connection", "content-length", "expect", "upgrade");
 
-void main() {
+void main(String[] args) {
     try {
+        ProxyConfigBuilder.getAccess().buildConfig(args);
         initializeHTTPServer();
     } catch (IOException e) {
         throw new RuntimeException(e);
