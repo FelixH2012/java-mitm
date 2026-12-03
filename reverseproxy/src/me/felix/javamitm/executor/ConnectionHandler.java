@@ -2,7 +2,7 @@ package me.felix.javamitm.executor;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
-import me.felix.javamitm.StatusCode;
+import me.felix.javamitm.model.StatusCode;
 import me.felix.javamitm.config.ProxyConfig;
 import me.felix.javamitm.model.Host;
 
@@ -116,7 +116,6 @@ public class ConnectionHandler implements HttpHandler {
             response(proxyRequest, exchange);
 
         } catch (Exception e) {
-            e.printStackTrace();
             exchange.sendResponseHeaders(StatusCode.BAD_GATEWAY.CODE, -1);
         } finally {
             exchange.close();

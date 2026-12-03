@@ -1,4 +1,4 @@
-package me.felix.javamitm;
+package me.felix.javamitm.model;
 
 public enum StatusCode {
 

@@ -1,11 +1,9 @@
 import com.sun.net.httpserver.HttpContext;
 import com.sun.net.httpserver.HttpServer;
-import me.felix.javamitm.StatusCode;
 import me.felix.javamitm.config.ProxyConfig;
 import me.felix.javamitm.config.ProxyConfigBuilder;
 import me.felix.javamitm.executor.ConnectionHandler;
 import me.felix.javamitm.logging.LoggingConfig;
-
 import java.net.http.HttpClient;
 import java.util.logging.Level;
 import java.util.logging.Logger;
