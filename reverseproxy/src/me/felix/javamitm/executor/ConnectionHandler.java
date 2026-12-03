@@ -2,6 +2,9 @@ package me.felix.javamitm.executor;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
+import me.felix.javamitm.inspector.ConsoleTrafficInspector;
+import me.felix.javamitm.inspector.InterceptedRequest;
+import me.felix.javamitm.inspector.InterceptedResponse;
 import me.felix.javamitm.model.StatusCode;
 import me.felix.javamitm.config.ProxyConfig;
 import me.felix.javamitm.model.Host;
@@ -11,8 +14,10 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -35,10 +40,10 @@ public class ConnectionHandler implements HttpHandler {
         this.httpClient = httpClient;
     }
 
-    public HttpRequest request(final URI proxyTargetUrl, final HttpExchange exchange) {
+    public HttpRequest request(final URI proxyTargetUrl, final HttpExchange exchange, final byte[] requestBody) {
         final HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
                 .uri(proxyTargetUrl)
-                .method(exchange.getRequestMethod(), HttpRequest.BodyPublishers.ofInputStream(exchange::getRequestBody));
+                .method(exchange.getRequestMethod(), HttpRequest.BodyPublishers.ofByteArray(requestBody));
 
         exchange.getRequestHeaders().forEach((key, values) -> {
             if (!RESTRICTED_HEADERS.contains(key.toLowerCase(Locale.ROOT))) {
@@ -106,14 +111,40 @@ public class ConnectionHandler implements HttpHandler {
             final URI targetUri = resolveTargetUri(exchange);
             final Host targetHost = new Host(targetUri.getHost());
 
-            if (proxyConfig.shouldIntercept(targetHost.value())) {
-                System.out.println("[INTERCEPT] " + exchange.getRequestMethod() + " " + targetUri);
-            } else {
-                System.out.println("[PASS-THROUGH] " + exchange.getRequestMethod() + " " + targetUri);
+            final byte[] requestBody = exchange.getRequestBody().readAllBytes();
+
+            final boolean shouldInspect = proxyConfig.shouldIntercept(targetHost.value());
+
+            InterceptedRequest interceptedRequest = null;
+
+            final AtomicInteger requestCounter = new AtomicInteger(0);
+
+            final ConsoleTrafficInspector trafficInspector = new ConsoleTrafficInspector();
+
+            if (shouldInspect) {
+                interceptedRequest = new InterceptedRequest(
+                        requestCounter.incrementAndGet(),
+                        Instant.now(),
+                        exchange.getRequestMethod(),
+                        targetUri,
+                        exchange.getRequestHeaders(),
+                        requestBody
+                );
+                trafficInspector.onRequest(interceptedRequest);
             }
 
-            final HttpRequest proxyRequest = request(targetUri, exchange);
-            response(proxyRequest, exchange);
+            final HttpRequest proxyRequest = request(targetUri, exchange, requestBody);
+            final HttpResponse<byte[]> response = httpClient.send(proxyRequest, HttpResponse.BodyHandlers.ofByteArray());
+
+            if (shouldInspect) {
+                final var interceptedRes = new InterceptedResponse(
+                        Instant.now(),
+                        response.statusCode(),
+                        response.headers().map(),
+                        response.body()
+                );
+                trafficInspector.onResponse(interceptedRequest, interceptedRes);
+            }
 
         } catch (Exception e) {
             exchange.sendResponseHeaders(StatusCode.BAD_GATEWAY.CODE, -1);
