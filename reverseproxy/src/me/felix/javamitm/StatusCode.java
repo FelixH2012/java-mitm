@@ -1,3 +1,5 @@
+package me.felix.javamitm;
+
 public enum StatusCode {
 
     BAD_GATEWAY(502, "Bad-Gateway");

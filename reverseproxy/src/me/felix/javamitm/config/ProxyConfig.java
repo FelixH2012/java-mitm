@@ -1,10 +1,10 @@
-package config;
+package me.felix.javamitm.config;
 
 import java.util.Locale;
 import java.util.Set;
 
 /**
- * config.ProxyConfig defines based on the CL flags, which hosts are allowed and which hosts are not allowed to intercept
+ * me.felix.javamitm.config.ProxyConfig defines based on the CL flags, which hosts are allowed and which hosts are not allowed to intercept
  * @param allowed allowed domains to watch
  * @param disallowed explicit disallowed domains to watch
  */

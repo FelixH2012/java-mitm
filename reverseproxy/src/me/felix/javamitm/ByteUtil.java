@@ -1,3 +1,5 @@
+package me.felix.javamitm;
+
 import java.nio.charset.StandardCharsets;
 
 public class ByteUtil {
