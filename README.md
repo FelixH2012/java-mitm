@@ -14,10 +14,14 @@ classDiagram
         -ProxyConfig proxyConfig
         -HttpClient httpClient
         +ConnectionHandler(ProxyConfig proxyConfig, HttpClient httpClient) public
-        +request(URI proxyTargetUrl, HttpExchange exchange) HttpRequest
+        +request(URI proxyTargetUrl, HttpExchange exchange, byte[] requestBody) HttpRequest
         +response(HttpRequest proxyRequest, HttpExchange exchange) void
         -resolveTargetUri(HttpExchange exchange) URI
         +handle(HttpExchange exchange) void
+    }
+    class ConsoleTrafficInspector {
+        +onRequest(InterceptedRequest request) void
+        +onResponse(InterceptedRequest request, InterceptedResponse response) void
     }
     class Host {
         <<record>>
@@ -83,9 +87,14 @@ classDiagram
         +onRequest(InterceptedRequest request) void
         +onResponse(InterceptedRequest request, InterceptedResponse response) void
     }
+    ConnectionHandler ..> ConsoleTrafficInspector
     ConnectionHandler ..> Host
+    ConnectionHandler ..> InterceptedRequest
+    ConnectionHandler ..> InterceptedResponse
     ConnectionHandler ..> ProxyConfig
     ConnectionHandler ..> StatusCode
+    ConsoleTrafficInspector ..> InterceptedRequest
+    ConsoleTrafficInspector ..> InterceptedResponse
     HttpHandler <|.. ConnectionHandler
     Main ..> ConnectionHandler
     Main ..> LoggingConfig
@@ -95,6 +104,7 @@ classDiagram
     ProxyConfigBuilder ..> ProxyConfig
     TrafficInspector ..> InterceptedRequest
     TrafficInspector ..> InterceptedResponse
+    TrafficInspector <|.. ConsoleTrafficInspector
 ```
 <!-- CLASS_DIAGRAM_END -->
 
