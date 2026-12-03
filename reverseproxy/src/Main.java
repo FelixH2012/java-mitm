@@ -1,7 +1,6 @@
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpContext;
 import com.sun.net.httpserver.HttpServer;
-import com.sun.tools.javac.Main;
 
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -17,10 +16,13 @@ private static final String PROXY_TARGET_URL = "https://httpbin.org";
 
 private static final HttpClient httpClient = HttpClient.newHttpClient();
 
-private static final Logger LOGGER = Logger.getLogger(Main.class.getName());
+private static final Logger LOGGER = Logger.getLogger("Main");
 
 //https://www.rfc-editor.org/info/rfc2616/#section-13.5.1
-private static final Set<String> sanitized = Set.of("connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers", "transfer-encoding", "upgrade");
+private static final Set<String> SANITIZED = Set.of("connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers", "transfer-encoding", "upgrade");
+
+//Crashes with these headers.
+private static final Set<String> RESTRICTED_HEADERS = Set.of("host", "connection", "content-length", "expect", "upgrade");
 
 void main() {
     try {
@@ -37,11 +39,10 @@ private static void initializeHTTPServer() throws IOException {
 
         final HttpContext httpContext = server.createContext(BASE_PATH);
 
+        LOGGER.log(Level.INFO, "HTTP Server running.");
+
         httpContext.setHandler(exchange -> {
             {
-
-                LOGGER.log(Level.INFO, "HTTP Server running.");
-
                 try {
                     final OutputStream outputStream = exchange.getResponseBody();
 
@@ -51,21 +52,31 @@ private static void initializeHTTPServer() throws IOException {
 
                     final Headers requestHeaders = exchange.getRequestHeaders();
 
-                    //Create the HTTPRequest using the target proxy URL and the query parameter requested by the client.
-                    var requestBuilder = HttpRequest.newBuilder().uri(URI.create(PROXY_TARGET_URL + queryParameters)).method(requestMethod, HttpRequest.BodyPublishers.ofInputStream(exchange::getRequestBody)).build();
+                    final HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
+                            .uri(URI.create(PROXY_TARGET_URL + queryParameters))
+                            .method(requestMethod, HttpRequest.BodyPublishers.ofInputStream(exchange::getRequestBody));
+
+                    requestHeaders.forEach((key, values) -> {
+                        if (!RESTRICTED_HEADERS.contains(key.toLowerCase(Locale.ROOT)))
+                            values.forEach(val -> requestBuilder.header(key, val));
+                    });
+
+                    requestBuilder.header("X-Forwarded-For", exchange.getRemoteAddress().getAddress().getHostAddress());
+
+                    var proxyRequest = requestBuilder.build();
 
                     HttpResponse<byte[]> response = null;
 
                     try {
-                        response = httpClient.send(requestBuilder, HttpResponse.BodyHandlers.ofByteArray());
+                        response = httpClient.send(proxyRequest, HttpResponse.BodyHandlers.ofByteArray());
                     } catch (InterruptedException e) {
                         LOGGER.log(Level.SEVERE, e.getMessage());
-                        exchange.sendResponseHeaders(StatusCode.BAD_GATEWAY.code, -1);
+                        exchange.sendResponseHeaders(StatusCode.BAD_GATEWAY.CODE, -1);
                     }
 
                     assert response != null;
                     response.headers().map().forEach((key, value) -> value.forEach(headerValue -> {
-                        if (!sanitized.contains(key.toLowerCase(Locale.ROOT)))
+                        if (!SANITIZED.contains(key.toLowerCase(Locale.ROOT)))
                             exchange.getResponseHeaders().add(key, headerValue);
                         else
                             LOGGER.log(Level.INFO, "Skipped " + key + " Header");
@@ -77,7 +88,7 @@ private static void initializeHTTPServer() throws IOException {
                     outputStream.close();
                 } catch (Exception e) {
                     LOGGER.log(Level.SEVERE, e.getMessage());
-                    exchange.sendResponseHeaders(StatusCode.BAD_GATEWAY.code, -1);
+                    exchange.sendResponseHeaders(StatusCode.BAD_GATEWAY.CODE, -1);
                 }
             }
         });

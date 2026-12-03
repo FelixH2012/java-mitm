@@ -2,12 +2,12 @@ public enum StatusCode {
 
     BAD_GATEWAY(502, "Bad-Gateway");
 
-    public final int code;
-    public final String name;
+    public final int CODE;
+    public final String NAME;
 
-    StatusCode(int code, String name) {
-        this.code = code;
-        this.name = name;
+    StatusCode(int CODE, String NAME) {
+        this.CODE = CODE;
+        this.NAME = NAME;
     }
 
 }
