@@ -44,13 +44,13 @@ private static void initializeHTTPServer() throws IOException {
         httpContext.setHandler(exchange -> {
             {
                 try {
-                    final OutputStream outputStream = exchange.getResponseBody();
+                    var outputStream = exchange.getResponseBody();
 
-                    final String queryParameters = exchange.getRequestURI().toString();
+                    var queryParameters = exchange.getRequestURI().toString();
 
-                    final String requestMethod = exchange.getRequestMethod();
+                    var requestMethod = exchange.getRequestMethod();
 
-                    final Headers requestHeaders = exchange.getRequestHeaders();
+                    var requestHeaders = exchange.getRequestHeaders();
 
                     final HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
                             .uri(URI.create(PROXY_TARGET_URL + queryParameters))
