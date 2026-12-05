@@ -6,6 +6,9 @@ public class ConsoleTrafficInspector implements TrafficInspector {
 
     @Override
     public void onRequest(final InterceptedRequest request) {
+
+
+
         System.out.println("[#" + request.id() + "] --> " + request.method() + " " + request.uri());
     }
 

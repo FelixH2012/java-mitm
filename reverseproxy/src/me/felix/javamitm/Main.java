@@ -1,35 +1,42 @@
+package me.felix.javamitm;
+
 import com.sun.net.httpserver.HttpContext;
 import com.sun.net.httpserver.HttpServer;
 import me.felix.javamitm.config.ProxyConfig;
 import me.felix.javamitm.config.ProxyConfigBuilder;
 import me.felix.javamitm.executor.ConnectionHandler;
 import me.felix.javamitm.logging.LoggingConfig;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.net.http.HttpClient;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-private static final Logger LOGGER = Logger.getLogger("me.felix.javamitm.Main");
+public final class Main {
 
-private static final int PORT = 8080;
+    private static final Logger LOGGER = Logger.getLogger("me.felix.javamitm.Main");
 
-private static final String BASE_PATH = "/";
+    private static final int PORT = 8080;
 
-private static final HttpClient httpClient = HttpClient.newHttpClient();
+    private static final String BASE_PATH = "/";
 
-private static ProxyConfig proxyConfig;
+    private static final HttpClient httpClient = HttpClient.newHttpClient();
 
-void main(String[] args) {
-    LoggingConfig.configure(Level.INFO);
-    try {
-        proxyConfig = ProxyConfigBuilder.getAccess().build(args);
-        initializeHTTPServer();
-    } catch (IOException e) {
-        LOGGER.log(Level.SEVERE, "Failed to start HTTP server", e);
-        throw new RuntimeException(e);
+    private static ProxyConfig proxyConfig;
+
+    public static void main(String[] args) {
+        LoggingConfig.configure(Level.INFO);
+        try {
+            proxyConfig = ProxyConfigBuilder.getAccess().build(args);
+            initializeHTTPServer();
+        } catch (IOException e) {
+            LOGGER.log(Level.SEVERE, "Failed to start HTTP server", e);
+            throw new RuntimeException(e);
+        }
     }
-}
 
-private static void initializeHTTPServer() throws IOException {
+    private static void initializeHTTPServer() throws IOException {
 
         final HttpServer server = HttpServer.create(new InetSocketAddress(PORT), 0);
 
@@ -38,4 +45,5 @@ private static void initializeHTTPServer() throws IOException {
         httpContext.setHandler(new ConnectionHandler(proxyConfig, httpClient));
         server.start();
         LOGGER.info(() -> "Proxy server started on port " + PORT);
+    }
 }

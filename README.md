@@ -57,7 +57,7 @@ classDiagram
         -String BASE_PATH$
         -HttpClient httpClient$
         -ProxyConfig proxyConfig$
-        +main(String[] args) void
+        +main(String[] args) void$
         -initializeHTTPServer() void$
     }
     class ProxyConfig {
